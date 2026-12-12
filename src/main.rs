@@ -8,7 +8,8 @@ enum ResponeType {
     Text,
     Html,
     Css,
-    Javascript
+    Javascript,
+    Icon
 }
 
 impl ResponeType{
@@ -17,7 +18,8 @@ impl ResponeType{
             ResponeType::Text => "text/plain; charset=utf-8",
             ResponeType::Html => "text/html; charset=utf-8",
             ResponeType::Css => "text/css; charset=utf-8",
-            ResponeType::Javascript => "text/javascript; charset=utf-8"
+            ResponeType::Javascript => "text/javascript; charset=utf-8",
+            ResponeType::Icon => "image/x-icon"
         }
     }
 }
@@ -28,18 +30,21 @@ fn get_response_type(path:&str) -> Option<ResponeType> {
         "html" => Some(ResponeType::Html),
         "css" => Some(ResponeType::Css),
         "js" => Some(ResponeType::Javascript),
+        "ico" => Some(ResponeType::Icon),
         _ => None
     }
 }
 
-fn send_response(mut stream:TcpStream, respone_type:ResponeType, body: String) -> std::io::Result<()> {
-    let response = format!(
-        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nContent-Type: {}\r\nConnection: close\r\n\r\n{}",
+fn send_response(mut stream:TcpStream, respone_type:ResponeType, body: &[u8]) -> std::io::Result<()> {
+
+    let response_header = format!(
+        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nContent-Type: {}\r\nConnection: close\r\n\r\n",
         body.len(),
         respone_type.response_type(),
-        body
     );
-    stream.write_all(response.as_bytes())?;
+
+    stream.write_all(response_header.as_bytes())?;
+    stream.write_all(body)?;
     Ok(())
 }
 
@@ -67,8 +72,8 @@ fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
 
             // println!("CHEMIN EST {}", &path);
 
-            let body = fs::read_to_string(&path).unwrap_or(String::from("Pas de fichier"));
-            send_response(stream, get_response_type(&path).unwrap_or(ResponeType::Text), body)?;
+            let body = fs::read(&path).unwrap_or(b"Pas de fichier\n".to_vec());
+            send_response(stream, get_response_type(&path).unwrap_or(ResponeType::Text), &body)?;
         },
         _ => println!("Methode non supportée")
     }
