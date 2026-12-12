@@ -51,10 +51,10 @@ fn send_response(mut stream:TcpStream, respone_type:ResponeType, body: &[u8]) ->
 fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
     // Reading
     let mut buffer = [0; 1024];
-    stream.read(&mut buffer)?;
+    let n =stream.read(&mut buffer)?;
 
-    let request = String::from_utf8_lossy(&buffer);
-    println!("{:?}", request);
+    let request = String::from_utf8_lossy(&buffer[..n]);
+    // println!("{:?}", request);
 
     let mut request_parts = request.split_whitespace();
 
@@ -67,16 +67,15 @@ fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
     // Writing 
     match method {
         "GET" => {
-            // println!("Methode Get détéctée !");
-
             if path == "./website/"{
                 path.push_str("index.html");
             }
-
-            // println!("CHEMIN EST {}", &path);
-
-            let body = fs::read(&path).unwrap_or(b"Pas de fichier\n".to_vec());
-            send_response(stream, get_response_type(&path).unwrap_or(ResponeType::Text), &body)?;
+            if !path.contains("..") {
+                let body = fs::read(&path).unwrap_or(b"Erreur 404\n".to_vec());
+                send_response(stream, get_response_type(&path).unwrap_or(ResponeType::Text), &body)?;
+            } else {
+                send_response(stream, ResponeType::Text, "Chemin invalide retour arrière demandé\n".as_bytes())?;
+            }  
         },
         _ => println!("Methode non supportée")
     }
