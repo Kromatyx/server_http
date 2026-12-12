@@ -57,9 +57,12 @@ fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
     println!("{:?}", request);
 
     let mut request_parts = request.split_whitespace();
-    let method = request_parts.next().unwrap();
-    let website_path = String::from("./website");
-    let mut path = format!("{}{}", website_path, request_parts.next().unwrap());
+
+    let (Some(method), Some(target)) = (request_parts.next(), request_parts.next()) else {
+        println!("Requête invalide");
+        return Ok(());
+    };
+    let mut path = format!("./website{}", target);
 
     // Writing 
     match method {
