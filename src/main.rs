@@ -1,17 +1,78 @@
+use std::ffi::OsStr;
+use std::path::Path;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::fs;
 
-fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
-    let mut buffer = [0; 1024];
-    stream.read(&mut buffer)?;
+enum ResponeType {
+    Text,
+    Html,
+    Css,
+    Javascript
+}
 
-    let body = "Hello\n";
+impl ResponeType{
+    fn response_type(&self) -> &str{
+        match self {
+            ResponeType::Text => "text/plain; charset=utf-8",
+            ResponeType::Html => "text/html; charset=utf-8",
+            ResponeType::Css => "text/css; charset=utf-8",
+            ResponeType::Javascript => "text/javascript; charset=utf-8"
+        }
+    }
+}
+
+fn get_response_type(path:&str) -> Option<ResponeType> {
+    let file_extension = Path::new(path).extension().and_then(OsStr::to_str)?;
+    match file_extension {
+        "html" => Some(ResponeType::Html),
+        "css" => Some(ResponeType::Css),
+        "js" => Some(ResponeType::Javascript),
+        _ => None
+    }
+}
+
+fn send_response(mut stream:TcpStream, respone_type:ResponeType, body: String) -> std::io::Result<()> {
     let response = format!(
-        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n{}",
+        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nContent-Type: {}\r\nConnection: close\r\n\r\n{}",
         body.len(),
+        respone_type.response_type(),
         body
     );
     stream.write_all(response.as_bytes())?;
+    Ok(())
+}
+
+fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
+    // Reading
+    let mut buffer = [0; 1024];
+    stream.read(&mut buffer)?;
+
+    let request = String::from_utf8_lossy(&buffer);
+    println!("{:?}", request);
+
+    let mut request_parts = request.split_whitespace();
+    let method = request_parts.next().unwrap();
+    let website_path = String::from("./website");
+    let mut path = format!("{}{}", website_path, request_parts.next().unwrap());
+
+    // Writing 
+    match method {
+        "GET" => {
+            // println!("Methode Get détéctée !");
+
+            if path == "./website/"{
+                path.push_str("index.html");
+            }
+
+            // println!("CHEMIN EST {}", &path);
+
+            let body = fs::read_to_string(&path).unwrap_or(String::from("Pas de fichier"));
+            send_response(stream, get_response_type(&path).unwrap_or(ResponeType::Text), body)?;
+        },
+        _ => println!("Methode non supportée")
+    }
+
     return Ok(());
 }
 
